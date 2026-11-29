@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Find a movie, build your watchlist, and plan a marathon.">
+    <title>MovieMatch</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.mjs"></script>
+</head>
+<body>
+    <header class="top">
+        <div class="wrap top-inner">
+            <a class="brand" href="./">Movie<span>Match</span></a>
+            <div class="account">
+                <span id="username" hidden></span>
+                <button id="account-button" class="outline" type="button">Sign in</button>
+            </div>
+        </div>
+    </header>
+    <main class="wrap">
+        <section class="hero">
+            <h1>Find your next<br><em>favorite film.</em></h1>
+            <p>Save the movies you love to get recommendations and plan a marathon around the time you have.</p>
+        </section>
+        <p id="notice" role="status" class="notice" hidden></p>
+        <div class="layout">
+            <section class="catalog" aria-labelledby="catalog-title">
+                <div class="section-head">
+                    <h2 id="catalog-title">Movie catalog</h2>
+                    <div class="switch" aria-label="Catalog view">
+                        <button id="browse" type="button" aria-pressed="true">Browse</button>
+                        <button id="watchlist" type="button" aria-pressed="false">Watchlist</button>
+                    </div>
+                </div>
+                <form id="filters" class="filters" role="search">
+                    <label>Title <input name="q" type="search" maxlength="50" placeholder="Search movies"></label>
+                    <label>Genre <select name="genre"><option value="">All genres</option></select></label>
+                    <button type="submit" class="primary">Search</button>
+                </form>
+                <p id="catalog-status" class="muted" role="status"></p>
+                <ul id="movies" class="movies"></ul>
+                <nav id="pagination" class="pagination" aria-label="Catalog pages" hidden>
+                    <button id="previous" class="outline" type="button">Previous</button>
+                    <span id="page-label"></span>
+                    <button id="next" class="outline" type="button">Next</button>
+                </nav>
+            </section>
+            <aside class="sidebar">
+                <section class="panel" aria-labelledby="recommendations-title">
+                    <h2 id="recommendations-title">Recommended for you</h2>
+                    <p id="recommendations-status" class="muted" role="status"></p>
+                    <ul id="recommendations" class="compact"></ul>
+                </section>
+                <section class="panel" aria-labelledby="marathon-title">
+                    <h2 id="marathon-title">Marathon planner</h2>
+                    <p class="muted">Build a lineup from your recommendations.</p>
+                    <form id="planner">
+                        <label>Available minutes <input name="minutes" type="number" min="1" max="1440" step="1" value="480" required></label>
+                        <button id="plan-button" class="primary" type="submit" disabled>Plan marathon</button>
+                    </form>
+                    <p id="plan-status" role="status" hidden></p>
+                    <ul id="lineup" class="compact"></ul>
+                </section>
+            </aside>
+        </div>
+    </main>
+    <dialog id="auth">
+        <form id="auth-form">
+            <div class="section-head">
+                <h2 id="auth-title">Sign in</h2>
+                <button id="close-auth" type="button" class="outline" aria-label="Close sign-in dialog">Close</button>
+            </div>
+            <label>Username <input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+" autocomplete="username" autofocus></label>
+            <label>Password <input name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password"></label>
+            <p id="auth-error" role="alert" hidden></p>
+            <button id="auth-submit" type="submit" class="primary">Sign in</button>
+            <button id="auth-mode" type="button" class="outline">Create an account</button>
+        </form>
+    </dialog>
+</body>
+</html>
