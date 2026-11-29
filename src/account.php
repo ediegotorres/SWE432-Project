@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function authenticate(PDO $db, array $body, bool $register): int
+function authenticate(PDO $db, array $body, bool $register): void
 {
     $username = is_string($body['username'] ?? null) ? strtolower(trim($body['username'])) : '';
     $password = $body['password'] ?? null;
@@ -28,7 +28,7 @@ function authenticate(PDO $db, array $body, bool $register): int
         $id = $user['id'];
     }
 
+    // Give the signed-in browser a fresh session ID and request token.
     session_regenerate_id(true);
     $_SESSION = ['userId' => (int) $id, 'username' => $username, 'csrf' => bin2hex(random_bytes(32))];
-    return (int) $id;
 }

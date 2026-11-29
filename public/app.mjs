@@ -1,9 +1,9 @@
 import { planMarathon } from './knapsack.mjs';
 
-const $ = (id) => document.getElementById(id);
-const filters = $('filters');
-const auth = $('auth');
-const authForm = $('auth-form');
+const byId = (id) => document.getElementById(id);
+const filters = byId('filters');
+const auth = byId('auth');
+const authForm = byId('auth-form');
 let session = {};
 let savedOnly = false;
 let page = 1;
@@ -14,7 +14,8 @@ let recommendations = [];
 let registerMode = false;
 let pendingChanges = 0;
 
-async function api(action, params = {}, body) {
+// All browser requests use the same JSON endpoint. POST requests include the session token.
+async function requestApi(action, params = {}, body) {
     const query = new URLSearchParams({ action, ...params });
     const options = body === undefined ? {} : {
         method: 'POST',
@@ -23,12 +24,14 @@ async function api(action, params = {}, body) {
     };
     const response = await fetch('api.php?' + query, options);
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? 'The request failed.');
+    if (!response.ok) {
+        throw new Error(data.error ?? 'The request failed.');
+    }
     return data;
 }
 
 function showMessage(id, message) {
-    const element = $(id);
+    const element = byId(id);
     element.textContent = message;
     element.hidden = !message;
 }
@@ -36,7 +39,9 @@ function showMessage(id, message) {
 function element(tag, content, className) {
     const node = document.createElement(tag);
     node.textContent = content;
-    if (className) node.className = className;
+    if (className) {
+        node.className = className;
+    }
     return node;
 }
 
@@ -54,28 +59,35 @@ function movieRow(movie) {
 }
 
 async function loadCatalog() {
-    const request = ++catalogRequest;
-    $('pagination').hidden = true;
-    $('movies').replaceChildren();
+    // Ignore older results if the user starts a new search while one is loading.
+    const requestId = ++catalogRequest;
+    byId('pagination').hidden = true;
+    byId('movies').replaceChildren();
     showMessage('catalog-status', 'Loading movies…');
     try {
-        const data = await api('catalog', {
-            ...Object.fromEntries(new FormData(filters)), page, saved: savedOnly ? '1' : '0',
-        });
-        if (request !== catalogRequest) return;
+        const query = {
+            q: filters.elements.q.value,
+            genre: filters.elements.genre.value,
+            page,
+            saved: savedOnly ? '1' : '0',
+        };
+        const data = await requestApi('catalog', query);
+        if (requestId !== catalogRequest) {
+            return;
+        }
 
         page = data.page;
         pages = data.pages;
-        $('movies').replaceChildren(...data.movies.map(movieRow));
+        byId('movies').replaceChildren(...data.movies.map(movieRow));
         const emptyMessage = savedOnly && !filters.elements.q.value && !filters.elements.genre.value
             ? 'Your watchlist is empty.' : 'No movies match your search.';
         showMessage('catalog-status', data.total ? data.total + (data.total === 1 ? ' movie' : ' movies') : emptyMessage);
-        $('page-label').textContent = 'Page ' + page + ' of ' + pages;
-        $('previous').disabled = page <= 1;
-        $('next').disabled = page >= pages;
-        $('pagination').hidden = pages <= 1;
+        byId('page-label').textContent = 'Page ' + page + ' of ' + pages;
+        byId('previous').disabled = page <= 1;
+        byId('next').disabled = page >= pages;
+        byId('pagination').hidden = pages <= 1;
     } catch (error) {
-        if (request === catalogRequest) showMessage('catalog-status', error.message);
+        if (requestId === catalogRequest) showMessage('catalog-status', error.message);
     }
 }
 
@@ -86,11 +98,12 @@ function compactRow(title, detail, style) {
 }
 
 async function loadRecommendations() {
-    const request = ++recommendationRequest;
+    // Watchlist edits can overlap. Only the latest refresh should update the planner.
+    const requestId = ++recommendationRequest;
     recommendations = [];
-    $('plan-button').disabled = true;
-    $('recommendations').replaceChildren();
-    $('lineup').replaceChildren();
+    byId('plan-button').disabled = true;
+    byId('recommendations').replaceChildren();
+    byId('lineup').replaceChildren();
     showMessage('plan-status', '');
     if (!session.username) {
         showMessage('recommendations-status', 'Sign in and save movies to see your matches.');
@@ -98,15 +111,17 @@ async function loadRecommendations() {
     }
     showMessage('recommendations-status', 'Finding matches…');
     try {
-        const data = await api('recommendations');
-        if (request !== recommendationRequest) return;
+        const data = await requestApi('recommendations');
+        if (requestId !== recommendationRequest) {
+            return;
+        }
         recommendations = data.movies.filter((movie) => movie.score > 0);
         showMessage('recommendations-status', recommendations.length ? '' : 'Save a movie to find matches with shared genres.');
-        $('recommendations').replaceChildren(...recommendations.slice(0, 5).map((movie) =>
+        byId('recommendations').replaceChildren(...recommendations.slice(0, 5).map((movie) =>
             compactRow(movie.title, Math.round(movie.score) + '% match', 'score')));
-        $('plan-button').disabled = recommendations.length === 0;
+        byId('plan-button').disabled = recommendations.length === 0;
     } catch (error) {
-        if (request === recommendationRequest) showMessage('recommendations-status', error.message);
+        if (requestId === recommendationRequest) showMessage('recommendations-status', error.message);
     }
 }
 
@@ -119,12 +134,13 @@ async function changeFavorite(movie, button) {
         openAuth();
         return;
     }
+    // Keep sign-out disabled until all pending saves and removals finish.
     pendingChanges++;
-    $('account-button').disabled = true;
+    byId('account-button').disabled = true;
     button.disabled = true;
     showMessage('notice', '');
     try {
-        await api('favorite', {}, { movieId: movie.id, favorite: !movie.favorite });
+        await requestApi('favorite', {}, { movieId: movie.id, favorite: !movie.favorite });
         showMessage('notice', movie.favorite ? 'Removed ' + movie.title + '.' : 'Saved ' + movie.title + '.');
         await refresh();
     } catch (error) {
@@ -132,30 +148,30 @@ async function changeFavorite(movie, button) {
         showMessage('notice', error.message);
     } finally {
         pendingChanges--;
-        $('account-button').disabled = pendingChanges > 0;
+        byId('account-button').disabled = pendingChanges > 0;
     }
 }
 
 function setView(watchlist) {
     savedOnly = watchlist;
     page = 1;
-    $('browse').setAttribute('aria-pressed', String(!watchlist));
-    $('watchlist').setAttribute('aria-pressed', String(watchlist));
+    byId('browse').setAttribute('aria-pressed', String(!watchlist));
+    byId('watchlist').setAttribute('aria-pressed', String(watchlist));
 }
 
 function setSession(data) {
     session = data;
     showMessage('username', data.username);
-    $('account-button').textContent = data.username ? 'Sign out' : 'Sign in';
+    byId('account-button').textContent = data.username ? 'Sign out' : 'Sign in';
     showMessage('notice', '');
 }
 
 function setAuthMode(register) {
     registerMode = register;
     const label = register ? 'Create account' : 'Sign in';
-    $('auth-title').textContent = label;
-    $('auth-submit').textContent = label;
-    $('auth-mode').textContent = register ? 'Back to sign in' : 'Create an account';
+    byId('auth-title').textContent = label;
+    byId('auth-submit').textContent = label;
+    byId('auth-mode').textContent = register ? 'Back to sign in' : 'Create an account';
     authForm.elements.password.autocomplete = register ? 'new-password' : 'current-password';
     showMessage('auth-error', '');
 }
@@ -166,34 +182,36 @@ function openAuth() {
     auth.showModal();
 }
 
-$('account-button').addEventListener('click', async () => {
+byId('account-button').addEventListener('click', async () => {
     if (!session.username) {
         openAuth();
         return;
     }
-    $('account-button').disabled = true;
+    byId('account-button').disabled = true;
     try {
-        setSession(await api('logout', {}, {}));
+        setSession(await requestApi('logout', {}, {}));
         setView(false);
         await refresh();
     } catch (error) {
         showMessage('notice', error.message);
     } finally {
-        $('account-button').disabled = false;
+        byId('account-button').disabled = false;
     }
 });
-$('close-auth').addEventListener('click', () => auth.close());
-$('auth-mode').addEventListener('click', () => setAuthMode(!registerMode));
+byId('close-auth').addEventListener('click', () => auth.close());
+byId('auth-mode').addEventListener('click', () => setAuthMode(!registerMode));
 auth.addEventListener('cancel', (event) => {
-    if ($('auth-submit').disabled) event.preventDefault();
+    if (byId('auth-submit').disabled) event.preventDefault();
 });
 authForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const controls = ['auth-submit', 'auth-mode', 'close-auth'].map($);
+    const controls = ['auth-submit', 'auth-mode', 'close-auth'].map(byId);
     controls.forEach((control) => { control.disabled = true; });
     showMessage('auth-error', '');
     try {
-        const data = await api(registerMode ? 'register' : 'login', {}, Object.fromEntries(new FormData(authForm)));
+        const action = registerMode ? 'register' : 'login';
+        const credentials = Object.fromEntries(new FormData(authForm));
+        const data = await requestApi(action, {}, credentials);
         setSession(data);
         auth.close();
         authForm.reset();
@@ -205,11 +223,11 @@ authForm.addEventListener('submit', async (event) => {
     }
 });
 
-$('browse').addEventListener('click', () => {
+byId('browse').addEventListener('click', () => {
     setView(false);
     loadCatalog();
 });
-$('watchlist').addEventListener('click', () => {
+byId('watchlist').addEventListener('click', () => {
     if (!session.username) {
         openAuth();
         return;
@@ -223,24 +241,24 @@ filters.addEventListener('submit', (event) => {
     loadCatalog();
 });
 filters.elements.genre.addEventListener('change', () => filters.requestSubmit());
-$('previous').addEventListener('click', () => {
+byId('previous').addEventListener('click', () => {
     if (page > 1) {
         page--;
         loadCatalog();
     }
 });
-$('next').addEventListener('click', () => {
+byId('next').addEventListener('click', () => {
     if (page < pages) {
         page++;
         loadCatalog();
     }
 });
 
-$('planner').addEventListener('submit', (event) => {
+byId('planner').addEventListener('submit', (event) => {
     event.preventDefault();
     const minutes = event.currentTarget.elements.minutes.valueAsNumber;
     const plan = planMarathon(recommendations, minutes);
-    $('lineup').replaceChildren(...plan.movies.map((movie) =>
+    byId('lineup').replaceChildren(...plan.movies.map((movie) =>
         compactRow(movie.title, movie.duration + ' min', 'muted')));
     if (!plan.movies.length) {
         showMessage('plan-status', 'None of your matches fit in that time.');
@@ -252,18 +270,18 @@ $('planner').addEventListener('submit', (event) => {
 });
 
 async function initialize() {
-    $('account-button').disabled = true;
+    byId('account-button').disabled = true;
     try {
-        setSession(await api('session'));
+        setSession(await requestApi('session'));
     } catch (error) {
         showMessage('notice', error.message);
     } finally {
-        $('account-button').disabled = false;
+        byId('account-button').disabled = false;
     }
 
     await Promise.all([
         refresh(),
-        api('genres').then(({ genres }) => {
+        requestApi('genres').then(({ genres }) => {
             filters.elements.genre.append(...genres.map((genre) => new Option(genre, genre)));
         }).catch((error) => showMessage('notice', error.message)),
     ]);

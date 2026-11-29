@@ -1,23 +1,31 @@
-// dp[i][t] is the best score using the first i movies with at most t minutes.
 export function planMarathon(movies, minutes) {
-    const dp = [new Float64Array(minutes + 1)];
+    // Row i stores the best scores using only the first i movies.
+    const bestScores = [new Float64Array(minutes + 1)];
+
     for (const movie of movies) {
-        const previous = dp.at(-1);
-        const next = previous.slice();
-        for (let time = movie.duration; time <= minutes; time++) {
-            next[time] = Math.max(previous[time], previous[time - movie.duration] + movie.score);
+        const previousRow = bestScores[bestScores.length - 1];
+        const currentRow = previousRow.slice();
+
+        for (let budget = movie.duration; budget <= minutes; budget++) {
+            const skipMovie = previousRow[budget];
+            // Read from the previous row so the current movie can only be picked once.
+            const takeMovie = previousRow[budget - movie.duration] + movie.score;
+            currentRow[budget] = Math.max(skipMovie, takeMovie);
         }
-        dp.push(next);
+
+        bestScores.push(currentRow);
     }
 
-    const selected = [];
+    // Walk backward to find which movies improved the score at the remaining budget.
+    const selectedMovies = [];
     let remaining = minutes;
-    for (let i = movies.length; i > 0; i--) {
-        if (dp[i][remaining] > dp[i - 1][remaining]) {
-            const movie = movies[i - 1];
-            selected.push(movie);
+    for (let row = movies.length; row > 0; row--) {
+        if (bestScores[row][remaining] > bestScores[row - 1][remaining]) {
+            const movie = movies[row - 1];
+            selectedMovies.push(movie);
             remaining -= movie.duration;
         }
     }
-    return { movies: selected.reverse(), total: minutes - remaining };
+
+    return { movies: selectedMovies.reverse(), total: minutes - remaining };
 }

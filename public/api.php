@@ -28,6 +28,25 @@ function queryText(string $name): string
     return trim($value);
 }
 
+function readPostBody(): array
+{
+    // A POST needs the token issued to the current browser session.
+    if (!hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
+        throw new ApiError(403, 'Your session changed. Reload the page and try again.');
+    }
+
+    // Read one byte past the limit so an oversized body can be rejected.
+    $input = file_get_contents('php://input', length: 8193);
+    if ($input === false || strlen($input) > 8192) {
+        throw new ApiError(400, 'Invalid request body.');
+    }
+    $body = json_decode($input, true, flags: JSON_THROW_ON_ERROR);
+    if (!is_array($body)) {
+        throw new ApiError(400, 'Expected a JSON object.');
+    }
+    return $body;
+}
+
 function handleRequest(): array
 {
     $endpoint = queryText('action');
@@ -45,20 +64,7 @@ function handleRequest(): array
     }
 
     $userId = $_SESSION['userId'] ?? null;
-    $body = [];
-    if ($method === 'POST') {
-        if (!hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
-            throw new ApiError(403, 'Your session changed. Reload the page and try again.');
-        }
-        $input = file_get_contents('php://input', length: 8193);
-        if ($input === false || strlen($input) > 8192) {
-            throw new ApiError(400, 'Invalid request body.');
-        }
-        $body = json_decode($input, true, flags: JSON_THROW_ON_ERROR);
-        if (!is_array($body)) {
-            throw new ApiError(400, 'Expected a JSON object.');
-        }
-    }
+    $body = $method === 'POST' ? readPostBody() : [];
     if ($endpoint === 'session') {
         return sessionData();
     }
@@ -69,7 +75,8 @@ function handleRequest(): array
     }
 
     $savedOnly = $endpoint === 'catalog' && queryText('saved') === '1';
-    if (($savedOnly || in_array($endpoint, ['favorite', 'recommendations'], true)) && $userId === null) {
+    $requiresAccount = $savedOnly || in_array($endpoint, ['favorite', 'recommendations'], true);
+    if ($requiresAccount && $userId === null) {
         throw new ApiError(401, 'Sign in to use your watchlist and recommendations.');
     }
     if ($endpoint === 'login' || $endpoint === 'register') {
@@ -77,6 +84,7 @@ function handleRequest(): array
         return sessionData();
     }
 
+    // The catalog and recommendations can query the database at the same time.
     session_write_close();
     $movies = new MovieRepository(connectDatabase());
     if ($endpoint === 'genres') {

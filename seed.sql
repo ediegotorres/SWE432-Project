@@ -1,3 +1,4 @@
+-- Keep movie details and genre names together for easy catalog edits.
 WITH catalog(title, release_year, duration, genres) AS (
     VALUES
         ('Arrival', 2016, 116, 'Drama,Sci-Fi'),

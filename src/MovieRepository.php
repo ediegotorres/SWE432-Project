@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 final class MovieRepository
 {
+    private const PAGE_SIZE = 8;
+
     public function __construct(private PDO $db) {}
 
     public function genres(): array
@@ -27,15 +29,18 @@ final class MovieRepository
             $where[] = 'EXISTS (SELECT 1 FROM favorites f WHERE f.movie_id = m.id AND f.user_id = :saved)';
             $params['saved'] = $userId;
         }
+        // Apply the same filters to the page count and the movie list.
         $filter = $where ? ' WHERE ' . implode(' AND ', $where) : '';
         $count = $this->db->prepare("SELECT count(*) FROM movies m$filter");
         $count->execute($params);
         $total = (int) $count->fetchColumn();
-        $pages = max(1, (int) ceil($total / 8));
+        $pageSize = self::PAGE_SIZE;
+        $pages = max(1, (int) ceil($total / $pageSize));
+        // Removing the last movie on a page can make that page disappear.
         $page = min($page, $pages);
-        $offset = ($page - 1) * 8;
+        $offset = ($page - 1) * $pageSize;
         return [
-            'movies' => $this->selectMovies($userId, $filter, $params, " LIMIT 8 OFFSET $offset"),
+            'movies' => $this->selectMovies($userId, $filter, $params, " LIMIT $pageSize OFFSET $offset"),
             'page' => $page,
             'pages' => $pages,
             'total' => $total,
@@ -54,6 +59,7 @@ final class MovieRepository
         if (!$exists->fetchColumn()) {
             return false;
         }
+        // Saving the same movie twice leaves one watchlist entry.
         $sql = $favorite
             ? 'INSERT INTO favorites (user_id, movie_id) VALUES (?, ?) ON CONFLICT DO NOTHING'
             : 'DELETE FROM favorites WHERE user_id = ? AND movie_id = ?';
@@ -71,10 +77,10 @@ final class MovieRepository
         $query = $this->db->prepare($sql);
         $query->execute(['viewer' => $userId] + $params);
         $movies = $query->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($movies as &$movie) {
-            $movie['id'] = (int) $movie['id'];
-            $movie['duration'] = (int) $movie['duration'];
-            $movie['genres'] = json_decode($movie['genres'], true, flags: JSON_THROW_ON_ERROR);
+        foreach ($movies as $index => $movie) {
+            $movies[$index]['id'] = (int) $movie['id'];
+            $movies[$index]['duration'] = (int) $movie['duration'];
+            $movies[$index]['genres'] = json_decode($movie['genres'], true, flags: JSON_THROW_ON_ERROR);
         }
         return $movies;
     }

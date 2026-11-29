@@ -1,16 +1,23 @@
 <?php
 declare(strict_types=1);
 
-function jaccardSimilarity(array $first, array $second): float
+function jaccardSimilarity(array $firstGenres, array $secondGenres): float
 {
-    $union = array_unique(array_merge($first, $second));
-    return $union ? count(array_intersect(array_unique($first), $second)) / count($union) : 0.0;
+    $allGenres = array_unique(array_merge($firstGenres, $secondGenres));
+    if (!$allGenres) {
+        return 0.0;
+    }
+
+    // Compare the shared genres with all distinct genres across both movies.
+    $sharedGenres = array_intersect(array_unique($firstGenres), $secondGenres);
+    return count($sharedGenres) / count($allGenres);
 }
 
 function recommendMovies(array $movies): array
 {
     $favorites = array_filter($movies, static fn(array $movie): bool => $movie['favorite']);
-    if (!$favorites) {
+    $favoriteCount = count($favorites);
+    if ($favoriteCount === 0) {
         return [];
     }
 
@@ -19,14 +26,25 @@ function recommendMovies(array $movies): array
         if ($movie['favorite']) {
             continue;
         }
-        $similarity = 0.0;
+
+        // Every saved movie contributes equally to the final percentage.
+        $totalSimilarity = 0.0;
         foreach ($favorites as $favorite) {
-            $similarity += jaccardSimilarity($movie['genres'], $favorite['genres']);
+            $totalSimilarity += jaccardSimilarity($movie['genres'], $favorite['genres']);
         }
-        $movie['score'] = 100 * $similarity / count($favorites);
+        $movie['score'] = 100 * $totalSimilarity / $favoriteCount;
         $recommendations[] = $movie;
     }
-    usort($recommendations, static fn(array $a, array $b): int =>
-        ($b['score'] <=> $a['score']) ?: strcasecmp($a['title'], $b['title']) ?: ($a['id'] <=> $b['id']));
+
+    usort($recommendations, static function (array $first, array $second): int {
+        $scoreOrder = $second['score'] <=> $first['score'];
+        if ($scoreOrder !== 0) {
+            return $scoreOrder;
+        }
+
+        $titleOrder = strcasecmp($first['title'], $second['title']);
+        return $titleOrder !== 0 ? $titleOrder : $first['id'] <=> $second['id'];
+    });
+
     return $recommendations;
 }
