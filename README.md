@@ -12,10 +12,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start-local.ps1
 
 Open http://127.0.0.1:8000. The script creates the local database and loads the catalog.
 
-## Deploy on Render
-
-Create a Blueprint from `ediegotorres/SWE432-Project` using the root `render.yaml`. The Docker service sets up the database and loads the catalog on startup.
-
 ## How it works
 
 - PHP uses **Jaccard similarity** to compare each unsaved movie's genres with the genres of each saved movie. The average becomes its recommendation score.
