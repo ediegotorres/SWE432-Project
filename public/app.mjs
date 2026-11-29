@@ -1,5 +1,7 @@
 import { planMarathon } from './knapsack.mjs';
 
+// Page elements and current state
+
 const byId = (id) => document.getElementById(id);
 const filters = byId('filters');
 const auth = byId('auth');
@@ -13,6 +15,8 @@ let recommendationRequest = 0;
 let recommendations = [];
 let registerMode = false;
 let pendingChanges = 0;
+
+// Shared request and display functions
 
 // All browser requests use the same JSON endpoint. POST requests include the session token.
 async function requestApi(action, params = {}, body) {
@@ -45,14 +49,17 @@ function element(tag, content, className) {
     return node;
 }
 
+// Catalog
+
 function movieRow(movie) {
     const row = element('li', '', 'movie');
     const info = element('div', '');
-    info.append(element('strong', movie.title), element('p',
-        [movie.release_year, movie.duration + ' min', ...movie.genres].join(' · '), 'muted'));
+    const details = [movie.release_year, movie.duration + ' min', ...movie.genres].join(' · ');
+    info.append(element('strong', movie.title), element('p', details, 'muted'));
     const button = element('button', movie.favorite ? 'Remove' : 'Save', 'outline');
     button.type = 'button';
-    button.setAttribute('aria-label', (movie.favorite ? 'Remove from watchlist: ' : 'Save to watchlist: ') + movie.title);
+    const action = movie.favorite ? 'Remove from watchlist: ' : 'Save to watchlist: ';
+    button.setAttribute('aria-label', action + movie.title);
     button.addEventListener('click', () => changeFavorite(movie, button));
     row.append(info, button);
     return row;
@@ -87,9 +94,13 @@ async function loadCatalog() {
         byId('next').disabled = page >= pages;
         byId('pagination').hidden = pages <= 1;
     } catch (error) {
-        if (requestId === catalogRequest) showMessage('catalog-status', error.message);
+        if (requestId === catalogRequest) {
+            showMessage('catalog-status', error.message);
+        }
     }
 }
+
+// Recommendations and the marathon lineup
 
 function compactRow(title, detail, style) {
     const row = element('li', '');
@@ -121,9 +132,13 @@ async function loadRecommendations() {
             compactRow(movie.title, Math.round(movie.score) + '% match', 'score')));
         byId('plan-button').disabled = recommendations.length === 0;
     } catch (error) {
-        if (requestId === recommendationRequest) showMessage('recommendations-status', error.message);
+        if (requestId === recommendationRequest) {
+            showMessage('recommendations-status', error.message);
+        }
     }
 }
+
+// Watchlist and account
 
 function refresh() {
     return Promise.all([loadCatalog(), loadRecommendations()]);
@@ -201,7 +216,9 @@ byId('account-button').addEventListener('click', async () => {
 byId('close-auth').addEventListener('click', () => auth.close());
 byId('auth-mode').addEventListener('click', () => setAuthMode(!registerMode));
 auth.addEventListener('cancel', (event) => {
-    if (byId('auth-submit').disabled) event.preventDefault();
+    if (byId('auth-submit').disabled) {
+        event.preventDefault();
+    }
 });
 authForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -222,6 +239,8 @@ authForm.addEventListener('submit', async (event) => {
         controls.forEach((control) => { control.disabled = false; });
     }
 });
+
+// Search, pagination, and planner controls
 
 byId('browse').addEventListener('click', () => {
     setView(false);
@@ -269,6 +288,7 @@ byId('planner').addEventListener('submit', (event) => {
     showMessage('plan-status', 'Total runtime · ' + runtime + ' · ' + (minutes - plan.total) + ' min free');
 });
 
+// Load the session before showing any account-specific data.
 async function initialize() {
     byId('account-button').disabled = true;
     try {
